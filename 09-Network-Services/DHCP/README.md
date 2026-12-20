@@ -469,20 +469,394 @@ The laptop may therefore need to obtain or verify its IP configuration again.
 
 ---
 
-## 11. Further Learning
+## 11. DHCP Scope and Address Pool
+
+### What is a DHCP Scope?
+
+A **DHCP Scope** is a defined network range along with the configuration settings that a DHCP server uses to provide IP configuration to clients.
+
+It tells the DHCP server which network it is responsible for and what configuration should be provided to clients in that network.
+
+### Example
+
+Imagine a home network with the following configuration:
+
+| Setting | Value |
+|---|---|
+| Network | `192.168.1.0/24` |
+| Default Gateway | `192.168.1.1` |
+| DHCP Address Range | `192.168.1.100 – 192.168.1.200` |
+| DNS Server | `192.168.1.1` |
+
+When a device requests an IP address, the DHCP server uses this scope to determine which configuration and address range apply.
+
+### What is an Address Pool?
+
+An **Address Pool** is the range of IP addresses available for dynamic assignment to DHCP clients.
+
+For example:
+
+```text
+DHCP Address Pool:
+
+192.168.1.100
+       |
+       |
+192.168.1.150
+       |
+       |
+192.168.1.200
+```
+
+The DHCP server selects an available address from this pool when a client requests network configuration.
+
+### Scope vs Address Pool
+
+| DHCP Scope | Address Pool |
+|---|---|
+| Defines the DHCP configuration area for a network. | Contains addresses available for dynamic assignment. |
+| Includes network settings and allocation rules. | Represents the available IP address range. |
+| Can include exclusions and reservations. | Provides addresses to DHCP clients. |
+
+**Remember:** An Address Pool is part of the DHCP Scope. They are related, but they are not exactly the same thing.
+
+---
+
+## 12. DHCP Exclusion
+
+### What is DHCP Exclusion?
+
+A **DHCP Exclusion** is a configuration that prevents a DHCP server from dynamically assigning specific IP addresses within its address range.
+
+Administrators use exclusions to keep certain IP addresses available for devices that use manually configured static IP addresses.
+
+### Example
+
+Imagine a network with this DHCP pool:
+
+```text
+DHCP Pool:
+192.168.1.100 – 192.168.1.200
+```
+
+A network printer has been manually configured with:
+
+```text
+Printer IP:
+192.168.1.150
+```
+
+The administrator does not want the DHCP server to assign this address to another device.
+
+The administrator can configure an exclusion:
+
+```text
+Excluded Address:
+192.168.1.150
+```
+
+Now the DHCP server will not dynamically allocate `192.168.1.150` from that scope.
+
+### Why Do We Need DHCP Exclusion?
+
+Without an exclusion, the DHCP server might assign an address that is already being used by a manually configured device.
+
+This can cause an **IP address conflict**.
+
+An IP conflict occurs when two devices use the same IP address on the same network.
+
+### Example Diagram
+
+```text
+DHCP Address Pool
+192.168.1.100 – 192.168.1.200
+             |
+             |
+      DHCP Exclusion
+       192.168.1.150
+             |
+             |
+   Not dynamically assigned
+```
+
+**Important:** DHCP Exclusion does not assign an IP address to the printer. It only prevents the DHCP server from dynamically allocating that address.
+
+---
+
+## 13. DHCP Reservation
+
+### What is DHCP Reservation?
+
+A **DHCP Reservation** allows an administrator to associate a specific client identity with a particular IP address.
+
+The DHCP server uses this reservation to provide the same IP address to that client whenever it requests DHCP configuration, subject to the server's configuration and successful DHCP exchange.
+
+Reservations are commonly based on a client's MAC address or DHCP Client Identifier.
+
+### Example
+
+Imagine an office has a network printer.
+
+The printer has the following identity:
+
+```text
+Device:       Office Printer
+MAC Address:  AA:BB:CC:11:22:33
+Reserved IP:  192.168.1.150
+```
+
+The administrator creates a DHCP reservation associating the printer's identity with `192.168.1.150`.
+
+When the printer requests an IP address, the DHCP server recognizes its identity and provides the reserved address.
+
+### DHCP Reservation Flow
+
+```text
++--------------------------+
+|      Network Printer     |
+|                          |
+| MAC: AA:BB:CC:11:22:33   |
++--------------------------+
+             |
+             | DHCP Request
+             |
+             v
++--------------------------+
+|       DHCP Server        |
+|                          |
+| Checks Client Identity   |
+| Matches Reservation     |
++--------------------------+
+             |
+             | DHCP Configuration
+             |
+             v
++--------------------------+
+|       192.168.1.150      |
+|                          |
+|      Reserved IP         |
++--------------------------+
+```
+
+### Why Do We Need DHCP Reservations?
+
+Reservations are useful for devices that need predictable IP addresses.
+
+Examples include:
+
+- Network printers.
+- CCTV cameras.
+- File servers.
+- Network-attached storage devices.
+- Other infrastructure devices.
+
+**Remember:** With DHCP Reservation, the device still obtains its IP configuration through DHCP. The address is not manually configured on the device.
+
+---
+
+## 14. Static IP vs DHCP Reservation
+
+Both Static IP and DHCP Reservation can provide a device with a consistent IP address.
+
+However, their configuration methods are different.
+
+### What is a Static IP?
+
+A **Static IP** is an IP address manually configured on a device instead of being dynamically obtained from a DHCP server.
+
+### Example
+
+An administrator manually configures a network printer:
+
+```text
+IP Address:      192.168.1.155
+Subnet Mask:     255.255.255.0
+Default Gateway: 192.168.1.1
+DNS Server:      192.168.1.1
+```
+
+The printer uses this manually configured network information.
+
+### Static IP vs DHCP Reservation
+
+| Feature | Static IP | DHCP Reservation |
+|---|---|---|
+| Configuration | Manually on the device. | On the DHCP server. |
+| IP assignment | Device uses its configured address. | DHCP server provides the reserved address. |
+| DHCP required for address assignment? | No. | Yes. |
+| Central management | Less centralized. | Centrally managed. |
+| Consistent IP | Yes, if configuration remains unchanged. | Yes, subject to successful DHCP operation. |
+
+### Simple Example
+
+Imagine you want your office printer to always use `192.168.1.150`.
+
+**Static IP:**
+
+You open the printer's network settings and manually configure `192.168.1.150`.
+
+**DHCP Reservation:**
+
+You configure the DHCP server to associate the printer's identity with `192.168.1.150`.
+
+The result can be similar, but the method is different.
+
+### Important: Avoid IP Conflicts
+
+A manually configured Static IP should not be accidentally assigned to another DHCP client.
+
+Administrators can prevent this by excluding the static address from the DHCP allocation range or by designing the address allocation ranges carefully.
+
+**Remember:** Static IP is configured on the device, while DHCP Reservation is configured on the DHCP server.
+
+---
+
+## 15. DHCP Relay Agent
+
+### The Problem: DHCP Clients on Different Networks
+
+DHCP clients normally use broadcast messages to discover DHCP servers during initial address acquisition.
+
+However, routers do not normally forward local broadcast traffic between different IP networks.
+
+Imagine a company with two networks:
+
+```text
+Network A:
+192.168.10.0/24
+
+Network B:
+192.168.20.0/24
+```
+
+The DHCP server is located in Network A, while an employee's laptop is connected to Network B.
+
+The laptop broadcasts DHCPDISCOVER, but the router does not normally forward that broadcast to Network A.
+
+As a result, the DHCP server cannot receive the client's request through normal routing.
+
+### What is a DHCP Relay Agent?
+
+A **DHCP Relay Agent** is a network device or service that forwards DHCP messages between clients and DHCP servers located on different subnets.
+
+It is commonly configured on routers or Layer 3 switches.
+
+Instead of forwarding the client's broadcast as a broadcast, the relay agent forwards the DHCP message to the DHCP server using unicast communication.
+
+### Example Network
+
+```text
++---------------------------+
+| Network A                 |
+| 192.168.10.0/24           |
+|                           |
+| DHCP Server               |
+| 192.168.10.10             |
++---------------------------+
+              |
+              |
+       +-------------+
+       |   Router    |
+       |             |
+       | DHCP Relay  |
+       |   Agent     |
+       +-------------+
+              |
+              |
++---------------------------+
+| Network B                 |
+| 192.168.20.0/24           |
+|                           |
+| Employee Laptop           |
+| DHCP Client               |
++---------------------------+
+```
+
+### How DHCP Relay Works
+
+The simplified process is:
+
+1. The client broadcasts DHCPDISCOVER on its local network.
+2. The DHCP Relay Agent receives the broadcast.
+3. The relay agent forwards the DHCP message to the DHCP server using unicast.
+4. The DHCP server processes the request and selects the appropriate address pool.
+5. The server sends DHCPOFFER back through the relay agent.
+6. The relay agent delivers the offer to the client.
+7. DHCPREQUEST and DHCPACK complete the configuration process through the relay.
+
+### What is giaddr?
+
+DHCP messages contain a field called **giaddr (Gateway IP Address)**.
+
+The DHCP Relay Agent uses this field to identify the subnet from which the client's request originated.
+
+### Example
+
+```text
+DHCP Server:
+192.168.10.10
+
+Client Network:
+192.168.20.0/24
+
+Relay Interface:
+192.168.20.1
+
+giaddr:
+192.168.20.1
+```
+
+The relay agent sets `giaddr` to its client-facing interface address.
+
+The DHCP server uses this information to identify the client's subnet and select the appropriate DHCP Scope.
+
+For example, it can select the address range:
+
+```text
+192.168.20.100 – 192.168.20.200
+```
+
+### DHCP Server vs DHCP Relay Agent
+
+| DHCP Server | DHCP Relay Agent |
+|---|---|
+| Provides IP configuration. | Forwards DHCP messages. |
+| Manages DHCP leases. | Does not manage client leases. |
+| Maintains scopes and address pools. | Helps clients on remote subnets reach the server. |
+| Generates DHCP offers and acknowledgments. | Relays messages between clients and servers. |
+
+**Remember:** A DHCP Relay Agent does not assign IP addresses. It acts as a messenger between DHCP clients and DHCP servers on different networks.
+
+---
+
+## 16. Further Learning
 
 The following topics will be added to this README as we progress through DHCP.
 
-- [ ] DHCP Scope and Address Pool
-- [ ] DHCP Reservation
-- [ ] Static IP vs DHCP Reservation
-- [ ] DHCP Relay Agent
+### Completed
+
+- [x] DHCP Fundamentals
+- [x] DORA Process
+- [x] DHCP Ports and Transport Protocol
+- [x] DHCP Lease
+- [x] Lease Renewal — T1 and T2
+- [x] Lease Expiration
+- [x] Wi-Fi Authentication vs DHCP
+- [x] DHCP Scope and Address Pool
+- [x] DHCP Exclusion
+- [x] DHCP Reservation
+- [x] Static IP vs DHCP Reservation
+- [x] DHCP Relay Agent
+- [x] DHCP Relay and `giaddr`
+
+### Remaining
+
 - [ ] DHCP Starvation Attack
 - [ ] Rogue DHCP Server
 - [ ] DHCP Snooping
 - [ ] DHCP Practical Commands
 - [ ] Wireshark DHCP Packet Analysis
-- [ ] Knowledge Assessment
+- [ ] DHCP Knowledge Assessment
 
 ---
 
@@ -491,4 +865,3 @@ The following topics will be added to this README as we progress through DHCP.
 **Learning Path:** Networking → Network Services → DHCP
 
 **Repository:** [SigintRecon/Networking-Notes](https://github.com/sigintrecon/Networking-Notes)
-
