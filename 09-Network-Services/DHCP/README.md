@@ -829,39 +829,335 @@ For example, it can select the address range:
 
 ---
 
-## 16. Further Learning
+## 16. DHCP Security
 
-The following topics will be added to this README as we progress through DHCP.
+DHCP is designed to provide network configuration automatically, but unauthorized or malicious DHCP activity can affect network availability and client communication.
 
-### Completed
+### 16.1 Rogue DHCP Server
 
-- [x] DHCP Fundamentals
-- [x] DORA Process
-- [x] DHCP Ports and Transport Protocol
-- [x] DHCP Lease
-- [x] Lease Renewal — T1 and T2
-- [x] Lease Expiration
-- [x] Wi-Fi Authentication vs DHCP
-- [x] DHCP Scope and Address Pool
-- [x] DHCP Exclusion
-- [x] DHCP Reservation
-- [x] Static IP vs DHCP Reservation
-- [x] DHCP Relay Agent
-- [x] DHCP Relay and `giaddr`
+A Rogue DHCP Server is an unauthorized DHCP server operating on a network.
 
-### Remaining
+It may provide clients with incorrect network configuration, including:
 
-- [ ] DHCP Starvation Attack
-- [ ] Rogue DHCP Server
-- [ ] DHCP Snooping
-- [ ] DHCP Practical Commands
-- [ ] Wireshark DHCP Packet Analysis
-- [ ] DHCP Knowledge Assessment
+| DHCP Option | Purpose | Potential Risk |
+|---|---|---|
+| Option 3 | Default Gateway | Traffic may be redirected through an unauthorized gateway. |
+| Option 6 | DNS Servers | DNS queries may be sent to an unauthorized resolver. |
+
+**Example:**
+
+A legitimate network uses:
+
+- Gateway: `192.168.1.1`
+- DNS: `192.168.1.1`
+
+An unauthorized DHCP server offers:
+
+- IP Address: `192.168.1.120`
+- Gateway: `192.168.1.50`
+- DNS: `192.168.1.50`
+
+If a client accepts this configuration, its traffic routing and DNS resolution may be affected.
+
+A Rogue DHCP Server does not automatically intercept traffic. However, malicious configuration can create opportunities for traffic manipulation, redirection, or disruption.
+
+### 16.2 DHCP Starvation Attack
+
+A DHCP Starvation Attack attempts to exhaust the available DHCP address pool.
+
+**How it works:**
+
+1. An attacker generates numerous DHCP requests using different client identities.
+2. The DHCP server may allocate or reserve addresses for those clients.
+3. Available addresses become exhausted.
+4. Legitimate clients may be unable to obtain IP configuration.
+
+**Impact:** DHCP address pool exhaustion can cause network connectivity disruption for legitimate clients.
+
+### 16.3 DHCP Snooping
+
+DHCP Snooping is a Layer 2 security feature supported by managed switches.
+
+It helps prevent unauthorized DHCP servers from providing configuration to network clients.
+
+Switch ports are classified into two categories:
+
+| Port Type | Purpose |
+|---|---|
+| Trusted | Ports connected to authorized DHCP servers or approved DHCP relay paths. |
+| Untrusted | Normal client-facing ports. |
+
+**Example:**
+
+| Switch Port | Connected Device | DHCP Snooping Status |
+|---|---|---|
+| Port 1 | Authorized DHCP Server | Trusted |
+| Port 2 | Office Laptop | Untrusted |
+| Port 3 | Employee Desktop | Untrusted |
+| Port 5 | Unauthorized DHCP Server | Untrusted |
+
+A switch configured with DHCP Snooping can block server-originated messages such as DHCPOFFER and DHCPACK arriving on an untrusted port.
+
+Client-originated DHCP messages, such as DHCPDISCOVER and DHCPREQUEST, are normally permitted on untrusted ports.
+
+### 16.4 DHCP Snooping Binding Table
+
+A DHCP Snooping-enabled switch can maintain a binding table containing information about DHCP-assigned clients.
+
+Typical fields include:
+
+| Field | Example |
+|---|---|
+| MAC Address | AA:BB:CC:11:22:33 |
+| IP Address | 192.168.1.120 |
+| VLAN | 10 |
+| Interface | Port 2 |
+| Lease Time | Remaining lease duration |
+
+This information can also support other network security features, including IP Source Guard and Dynamic ARP Inspection.
+
+**Security Summary:**
+
+- Rogue DHCP Server: Unauthorized DHCP configuration.
+- DHCP Starvation: DHCP address pool exhaustion.
+- DHCP Snooping: Helps block unauthorized DHCP server messages.
 
 ---
 
-**Documentation Status:** In Progress
+## 17. DHCP Practical Commands
 
-**Learning Path:** Networking → Network Services → DHCP
+These commands help inspect network configuration during troubleshooting and authorized security assessments.
 
-**Repository:** [SigintRecon/Networking-Notes](https://github.com/sigintrecon/Networking-Notes)
+### 17.1 Linux Commands
+
+#### Inspect Network Interfaces and IP Addresses
+
+```bash
+ip addr
+```
+
+Displays network interfaces and their assigned IP addresses.
+
+Important information:
+
+- Interface name
+- IPv4 and IPv6 addresses
+- Network prefix
+- Interface state
+
+An assigned IP address alone does not prove that DHCP provided it.
+
+#### Inspect Routing Table
+
+```bash
+ip route
+```
+
+Example:
+
+```text
+default via 192.168.1.1 dev eth0
+192.168.1.0/24 dev eth0 proto kernel scope link
+```
+
+Interpretation:
+
+- `default`: Default route.
+- `via 192.168.1.1`: Default gateway.
+- `dev eth0`: Interface used for the route.
+- `192.168.1.0/24`: Directly connected network.
+
+#### Inspect DNS Configuration
+
+```bash
+cat /etc/resolv.conf
+```
+
+Example:
+
+```text
+nameserver 192.168.1.1
+nameserver 1.1.1.1
+```
+
+Displays configured DNS resolver addresses.
+
+Note: This file may be managed by NetworkManager or another network configuration service.
+
+#### Inspect NetworkManager Devices
+
+```bash
+nmcli device status
+```
+
+Displays network device status.
+
+#### Inspect Saved Connections
+
+```bash
+nmcli connection show
+```
+
+Displays saved network connections.
+
+#### Inspect a Specific Connection
+
+```bash
+nmcli connection show "Wired connection 1"
+```
+
+Useful IPv4 fields include:
+
+- `ipv4.method`
+- `ipv4.addresses`
+- `ipv4.gateway`
+- `ipv4.dns`
+
+An `ipv4.method` value of `auto` normally indicates automatic IPv4 configuration, commonly through DHCP.
+
+Note: NetworkManager commands are only available when NetworkManager is installed and managing the connection.
+
+### 17.2 Windows Commands
+
+#### Display Network Configuration
+
+```cmd
+ipconfig /all
+```
+
+Displays detailed network configuration, including:
+
+- DHCP Enabled
+- IPv4 Address
+- Subnet Mask
+- Default Gateway
+- DHCP Server
+- DNS Servers
+- Lease Obtained
+- Lease Expires
+
+#### Release DHCP Configuration
+
+```cmd
+ipconfig /release
+```
+
+Releases the current DHCP-assigned IPv4 configuration.
+
+#### Renew DHCP Configuration
+
+```cmd
+ipconfig /renew
+```
+
+Requests DHCP configuration or renewal from the DHCP server.
+
+#### Inspect DNS Cache
+
+```cmd
+ipconfig /displaydns
+```
+
+Displays cached DNS resolver records.
+
+Note: This command inspects DNS cache, not DHCP leases.
+
+**Practical Caution:** Release and renew operations can temporarily interrupt network connectivity. Perform them only on systems and networks you own or are authorized to test.
+
+### 17.3 Pentesting Relevance
+
+During an authorized internal assessment, network configuration commands can help identify:
+
+- Target IP address and subnet.
+- Default gateway.
+- DHCP server.
+- DNS resolvers.
+- Network interfaces.
+- Routing information.
+
+This information helps understand the target's network environment and supports further network enumeration.
+
+---
+
+## 18. Wireshark DHCP Packet Analysis
+
+**Status: Pending — Hands-on packet capture required.**
+
+Wireshark can capture and inspect DHCP traffic to help understand how clients obtain IPv4 configuration.
+
+The initial DHCP acquisition process normally follows DORA:
+
+1. DHCPDISCOVER
+2. DHCPOFFER
+3. DHCPREQUEST
+4. DHCPACK
+
+### Useful Wireshark Display Filter
+
+```text
+dhcp
+```
+
+On some older Wireshark versions, the protocol field may be displayed as:
+
+```text
+bootp
+```
+
+### Packet Analysis Checklist
+
+When a working computer and packet capture environment are available, inspect:
+
+- DHCP message type.
+- Client MAC address.
+- Offered IP address.
+- DHCP Server Identifier.
+- Requested IP Address.
+- Subnet Mask (Option 1).
+- Router (Option 3).
+- DNS Servers (Option 6).
+- IP Address Lease Time (Option 51).
+- DHCP Message Type (Option 53).
+- Renewal and rebinding information where present.
+
+Do not mark this section complete until actual packet captures have been inspected.
+
+---
+
+## 19. DHCP Knowledge Assessment
+
+**Status: Pending.**
+
+The assessment should verify understanding of:
+
+- DHCP purpose and client/server model.
+- DORA sequence.
+- DHCP ports and transport protocol.
+- Lease duration, renewal, T1 and T2.
+- Lease expiration.
+- Wi-Fi authentication versus DHCP.
+- DHCP Scope and Address Pool.
+- Exclusion versus Reservation.
+- Static IP versus DHCP Reservation.
+- DHCP Relay and `giaddr`.
+- Rogue DHCP Server.
+- DHCP Starvation Attack.
+- DHCP Snooping.
+- Linux and Windows DHCP inspection commands.
+- Basic DHCP packet identification.
+
+The assessment should focus on understanding, interpreting network information, and applying DHCP concepts in realistic scenarios.
+
+---
+
+## 20. Further Learning
+
+Useful references:
+
+- [RFC 2131 — Dynamic Host Configuration Protocol](https://datatracker.ietf.org/doc/html/rfc2131)
+- [RFC 2132 — DHCP Options and BOOTP Vendor Extensions](https://datatracker.ietf.org/doc/html/rfc2132)
+- [Wireshark Documentation](https://www.wireshark.org/docs/)
+- [Linux iproute2 Documentation](https://www.kernel.org/doc/html/latest/networking/index.html)
+- [Microsoft ipconfig Documentation](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig)
+
+**Learning Note:** DHCP fundamentals and command-line inspection have been covered. Hands-on Wireshark packet analysis and the final knowledge assessment remain pending.working-Notes](https://github.com/sigintrecon/Networking-Notes)
