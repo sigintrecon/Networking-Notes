@@ -14,7 +14,16 @@
 8. [Lease Expiration](#8-lease-expiration)
 9. [Wi-Fi Authentication vs DHCP](#9-wi-fi-authentication-vs-dhcp)
 10. [Quick Revision](#10-quick-revision)
-11. [Further Learning](#11-further-learning)
+11. [DHCP Scope and Address Pool](#11-dhcp-scope-and-address-pool)
+12. [DHCP Exclusion](#12-dhcp-exclusion)
+13. [DHCP Reservation](#13-dhcp-reservation)
+14. [Static IP vs DHCP Reservation](#14-static-ip-vs-dhcp-reservation)
+15. [DHCP Relay Agent](#15-dhcp-relay-agent)
+16. [DHCP Security](#16-dhcp-security)
+17. [DHCP Practical Commands](#17-dhcp-practical-commands)
+18. [Wireshark DHCP Packet Analysis](#18-wireshark-dhcp-packet-analysis)
+19. [DHCP Knowledge Assessment](#19-dhcp-knowledge-assessment)
+20. [Further Learning](#20-further-learning)
 
 ---
 
