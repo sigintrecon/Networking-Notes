@@ -451,3 +451,181 @@ Possible explanations include:
 ---
 
 **Documentation Status:** Initial NAT theory documented. More topics, packet-flow examples, practical verification, and pentesting implications will be appended as the learning module progresses.
+
+## 12. SNAT vs DNAT — Packet-Level Difference
+
+The key difference is which IP address field is translated.
+
+- **SNAT (Source Network Address Translation):** Changes the source address of a packet. It is commonly used for outbound connections from a private network.
+- **DNAT (Destination Network Address Translation):** Changes the destination address of a packet. It is commonly used for inbound port forwarding.
+
+### 12.1 SNAT Example
+
+An internal laptop sends traffic to an external web server.
+
+Before translation:
+
+~~~text
+Source:      192.168.1.50
+Destination: 93.184.216.34
+~~~
+
+After SNAT:
+
+~~~text
+Source:      203.0.113.10
+Destination: 93.184.216.34
+~~~
+
+The source IP changes; the destination IP remains the same. If PAT is also used, the source port may be translated.
+
+### 12.2 DNAT Example
+
+An external client connects to a public-facing service.
+
+Before DNAT:
+
+~~~text
+Source:      198.51.100.25:50000
+Destination: 203.0.113.10:8080
+~~~
+
+Port-forwarding rule:
+
+~~~text
+203.0.113.10:8080 -> 192.168.1.20:80
+~~~
+
+After DNAT:
+
+~~~text
+Source:      198.51.100.25:50000
+Destination: 192.168.1.20:80
+~~~
+
+The destination IP and destination port change. The source fields remain unchanged in this simplified example.
+
+### 12.3 Quick Comparison
+
+| Feature | SNAT | DNAT |
+|---|---|---|
+| Field changed | Source address | Destination address |
+| Common use | Outbound address translation | Inbound forwarding |
+| Typical example | Private client uses router's public IP | Public port maps to an internal service |
+| Port may change? | Source port may change with PAT | Destination port may change with port forwarding |
+
+**Important:** Identify SNAT or DNAT by the packet field being translated, not merely by whether traffic is inbound or outbound.
+
+## 13. Multiple Port-Forwarding Rules on One Public IP
+
+A single public IP can expose services hosted on different internal machines by using different external ports.
+
+Example:
+
+~~~text
+203.0.113.10:2222 -> 192.168.1.10:22
+203.0.113.10:8080 -> 192.168.1.20:80
+203.0.113.10:3389 -> 192.168.1.30:3389
+~~~
+
+The router matches the incoming packet against the configured forwarding rule using the destination address, transport protocol, and destination port.
+
+Two internal SSH servers can both listen on port 22 while using different external ports:
+
+~~~text
+203.0.113.10:2222 -> 192.168.1.10:22
+203.0.113.10:2223 -> 192.168.1.20:22
+~~~
+
+With ordinary port forwarding, the same public IP, protocol, and external port cannot simultaneously map to two different internal destinations. A reverse proxy or another application-aware design may provide different routing behavior.
+
+## 14. Double NAT — Practical Inbound Forwarding Example
+
+Double NAT means an inbound connection may need to pass through two NAT devices.
+
+Example topology:
+
+~~~text
+Internet
+   |
+ISP Router
+Public IP: 203.0.113.10
+   |
+ISP Router LAN / downstream WAN: 192.168.1.2
+   |
+Customer Router
+LAN: 192.168.10.1
+   |
+Laptop: 192.168.10.20
+SSH: TCP/22
+~~~
+
+To expose the laptop's SSH service, compatible forwarding rules are needed on both routers:
+
+~~~text
+ISP Router:
+203.0.113.10:2222 -> 192.168.1.2:2222
+
+Customer Router:
+192.168.1.2:2222 -> 192.168.10.20:22
+~~~
+
+If the upstream router has no forwarding rule, the packet will not reach the downstream router's WAN interface in the required way. Configuring forwarding only on the customer router is therefore normally insufficient.
+
+Possible alternatives include asking the ISP to configure forwarding or using an outbound-initiated VPN/reverse tunnel, where permitted and appropriately secured.
+
+## 15. CGNAT — Inbound Access Limitation
+
+With Carrier-Grade NAT, the ISP performs another translation in its own network and shares public IPv4 address capacity among customers.
+
+A customer may configure port forwarding on their home router, but that does not create a forwarding rule on the ISP's CGNAT gateway. Therefore, home-router port forwarding alone is generally insufficient for unsolicited inbound access through CGNAT.
+
+Double NAT and CGNAT are related but not identical:
+- Double NAT describes traffic passing through two NAT devices.
+- CGNAT specifically describes NAT performed by an ISP for multiple customers, commonly to share public IPv4 addresses.
+
+## 16. Connection Tracking (conntrack)
+
+A NAT router keeps state about translated flows so that reply packets can be associated with the correct internal endpoint.
+
+Example outbound TCP flow:
+
+~~~text
+Original flow:
+192.168.1.10:50000 -> 93.184.216.34:443
+
+After source NAT/PAT:
+203.0.113.10:40001 -> 93.184.216.34:443
+~~~
+
+The router records the original and translated flow information, including protocol and endpoint details.
+
+When the server replies:
+
+~~~text
+93.184.216.34:443 -> 203.0.113.10:40001
+~~~
+
+The router looks up the matching connection-tracking entry, reverse-translates the destination, and forwards the reply to:
+
+~~~text
+192.168.1.10:50000
+~~~
+
+The router does not guess which internal host should receive the reply. It uses the saved connection state to find the original internal endpoint.
+
+Connection-tracking entries are stateful and temporary. They may be removed when a connection closes or its state times out. Timeout behavior depends on the device, protocol, and configuration.
+
+## 17. Session 3 Knowledge Check
+
+1. What packet field does SNAT modify?
+2. What packet field does DNAT modify?
+3. How can two internal SSH servers both use port 22 while being reachable through one public IP?
+4. Why must forwarding normally be configured on both devices in a Double NAT setup?
+5. Why is home-router port forwarding alone generally insufficient behind CGNAT?
+6. How does conntrack associate a reply packet with the correct internal endpoint?
+7. Why do multiple open ports on one public IP not prove multiple internal hosts exist?
+
+---
+
+**Documentation Status:** Initial NAT theory and Session 3 advanced NAT concepts documented. Practical verification, Shells & NAT, and final pentesting assessment remain pending.
