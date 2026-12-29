@@ -259,3 +259,94 @@ Firewall rules, service exposure, authentication, and system hardening remain im
 ---
 
 **Documentation Status:** Initial PAT theory documented. Connection tracking, practical verification, advanced NAT behavior, and further pentesting scenarios will be appended as the learning module progresses.
+
+## 11. SNAT, DNAT, and PAT — How They Relate
+
+These terms describe related but different parts of address translation:
+
+- **SNAT** changes a packet's source address.
+- **DNAT** changes a packet's destination address.
+- **PAT** uses transport-layer port translation, along with connection state, so multiple flows can share an address.
+
+Common patterns:
+- Outbound client traffic commonly uses SNAT, often combined with PAT.
+- Inbound port forwarding commonly uses DNAT, and may also translate the destination port.
+
+Do not identify SNAT or DNAT only from traffic direction. Identify which packet field is changed.
+
+## 12. Connection Tracking — Worked Reply Example
+
+Suppose a laptop opens a TCP connection to an external HTTPS server.
+
+Original flow:
+
+~~~text
+192.168.1.10:50000 -> 93.184.216.34:443
+~~~
+
+The router translates the source endpoint:
+
+~~~text
+203.0.113.10:40001 -> 93.184.216.34:443
+~~~
+
+A simplified connection-tracking record associates the original and translated flow:
+
+| Field | Value |
+|---|---|
+| Protocol | TCP |
+| Original source | 192.168.1.10:50000 |
+| Translated source | 203.0.113.10:40001 |
+| Remote destination | 93.184.216.34:443 |
+
+The server's reply is addressed to the translated endpoint:
+
+~~~text
+93.184.216.34:443 -> 203.0.113.10:40001
+~~~
+
+The router matches this reply to the saved connection-tracking state, reverse-translates the destination, and forwards it to:
+
+~~~text
+192.168.1.10:50000
+~~~
+
+The router can deliver the reply to the correct internal device because the saved state associates the translated flow with its original internal endpoint. It does not choose a host by guessing.
+
+Connection-tracking state is temporary. Entries may be removed when a connection closes or times out; exact timeout behavior varies by implementation and protocol.
+
+## 13. Practical Port-Forwarding Scenarios
+
+One public IP can forward different external ports to different internal machines:
+
+~~~text
+203.0.113.10:2222 -> 192.168.1.10:22
+203.0.113.10:2223 -> 192.168.1.20:22
+203.0.113.10:8080 -> 192.168.1.30:80
+~~~
+
+Both internal SSH services listen on TCP/22. The external client selects the intended service by connecting to external port 2222 or 2223.
+
+The router uses the configured forwarding rule and the incoming packet's destination port and protocol to select the internal destination.
+
+With ordinary port forwarding, the same public IP, protocol, and external port cannot simultaneously map to two different internal destinations.
+
+## 14. Double NAT and CGNAT — eJPT-Level Summary
+
+**Double NAT:** Traffic passes through two NAT devices. Inbound forwarding may need a compatible rule on both devices. If the upstream router does not forward the traffic, a rule on the downstream router alone normally cannot make the service reachable from the internet.
+
+**CGNAT:** The ISP performs NAT for multiple customers using shared public IPv4 address capacity. A forwarding rule on the customer's home router does not configure the ISP's CGNAT gateway, so it is generally insufficient for unsolicited inbound access.
+
+Possible alternatives, depending on the network and ISP, include requesting a public address/forwarding support or using an outbound-initiated VPN or reverse tunnel.
+
+## 15. Session 3 Knowledge Check
+
+1. What is the difference between SNAT and DNAT?
+2. Why can two internal SSH servers both listen on port 22 but use different public external ports?
+3. What information does a router use to associate a reply packet with its original internal flow?
+4. Why is port forwarding on only the downstream router normally insufficient in a Double NAT setup?
+5. Why does CGNAT prevent ordinary home-router port forwarding from being sufficient for inbound access?
+
+---
+
+**Documentation Status:** Initial PAT theory and Session 3 advanced NAT concepts documented. Practical verification, Shells & NAT, and final pentesting assessment remain pending.
